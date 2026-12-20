@@ -1,5 +1,5 @@
 // 치앙마이 2027 오프라인 캐시: 앱 화면은 네트워크 우선(새 버전 반영), 그 밖의 파일은 캐시 우선 + 뒤에서 갱신
-const CACHE = 'cnx-2027-v7';
+const CACHE = 'cnx-2027-v8';
 const CORE = ['./', './index.html', './firebase-sync.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
