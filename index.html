@@ -49,6 +49,9 @@
             from { opacity: 0; transform: translateY(6px); }
             to { opacity: 1; transform: translateY(0); }
         }
+        /* 지도 출처 표기: 작고 연하게 */
+        #route-map .leaflet-control-attribution { font-size: 9px; background: rgba(255,255,255,.7); color: #8794AB; padding: 0 6px; border-radius: 6px 0 0 0; }
+        #route-map .leaflet-control-attribution a { color: #8794AB; }
         /* 지도 핀 말풍선: 흰 카드 + 번호 뱃지 + 제목 줄 오른쪽 닫기 + 하단 버튼 */
         .leaflet-popup-content-wrapper { border-radius: 16px; padding: 0; box-shadow: 0 8px 24px -8px rgba(21,38,65,.35); }
         .leaflet-popup-content { margin: 0; width: auto !important; }
@@ -241,11 +244,6 @@
                 </div>
             </div>
 
-            <div id="live-chip" class="hidden mt-3 bg-white shadow-sm border border-stone-100 rounded-2xl px-3.5 py-2.5 flex items-center justify-between text-xs font-medium text-brand-900">
-                <span class="text-stone-500">치앙마이 지금</span>
-                <span id="live-weather" class="font-semibold"></span>
-                <span id="live-aqi" class="font-semibold flex items-center gap-1.5"></span>
-            </div>
         </header>
 
         <!-- 메인 컨텐츠 영역 -->
@@ -1200,9 +1198,14 @@
 
             if (!routeMap) {
                 routeMap = L.map('route-map', { zoomControl: false, attributionControl: false });
-                L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-                    maxZoom: 19
+                // CARTO Voyager: 차분한 색의 무료 지도 (키 불필요). 레티나 화면은 고해상도 타일({r})
+                L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+                    subdomains: 'abcd', maxZoom: 20
                 }).addTo(routeMap);
+                // 지도 출처 표기 (CARTO·OpenStreetMap 이용 조건)
+                L.control.attribution({ prefix: false, position: 'bottomright' })
+                    .addAttribution('© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OSM</a> © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>')
+                    .addTo(routeMap);
                 mapLayerGroup = L.layerGroup().addTo(routeMap);
             }
 
@@ -2619,101 +2622,16 @@
             return map[ymd] || null;
         }
 
-        // ================= 날씨 & 공기질 (실패하면 칩을 숨김) =================
-        async function loadLiveChip() {
-            try {
-                const [w, a] = await Promise.all([
-                    fetch('https://api.open-meteo.com/v1/forecast?latitude=18.7955&longitude=98.969&current=temperature_2m,weather_code&timezone=Asia%2FBangkok').then(r => r.json()),
-                    fetch('https://air-quality-api.open-meteo.com/v1/air-quality?latitude=18.7955&longitude=98.969&current=pm2_5,us_aqi&timezone=Asia%2FBangkok').then(r => r.json())
-                ]);
-                const code = w.current.weather_code;
-                const icon = code === 0 ? '☀️' : code <= 3 ? '⛅' : code <= 48 ? '🌫️' : code <= 67 ? '🌧️' : code <= 82 ? '🌦️' : '⛈️';
-                const aqi = a.current.us_aqi;
-                const lv = aqi <= 50 ? ['좋음', '#4ade80'] : aqi <= 100 ? ['보통', '#facc15'] : aqi <= 150 ? ['민감군 나쁨', '#fb923c'] : aqi <= 200 ? ['나쁨', '#f87171'] : ['매우 나쁨', '#c084fc'];
-                document.getElementById('live-weather').textContent = `${icon} ${Math.round(w.current.temperature_2m)}°C`;
-                document.getElementById('live-aqi').innerHTML = `<span style="width:8px;height:8px;border-radius:9999px;background:${lv[1]};display:inline-block"></span>PM2.5 ${Math.round(a.current.pm2_5)} · ${lv[0]}`;
-                document.getElementById('live-chip').classList.remove('hidden');
-            } catch (e) { /* 오프라인이면 조용히 숨김 */ }
-        }
-
         // ================= 초기화 =================
         window.onload = function() {
             updateDDay();
             selectDay(todayDayKey() || 'day1');
-            loadLiveChip();
             renderChecklist();
             updateBudgetUI();
         };
     </script>
 
-    <!-- ================= 디자인 검사 모드 (PC에서만 표시) =================
-         우측 하단 'Aa' 버튼 또는 키보드 i 로 켜고 끔. 켜진 동안 클릭은 막히고, Esc로 종료 -->
-    <style>
-        #insp-btn { position: fixed; left: 16px; bottom: 84px; z-index: 300; width: 40px; height: 40px; border-radius: 9999px;
-            background: #152641; color: #fff; font-size: 13px; font-weight: 700; box-shadow: 0 4px 12px rgba(21,38,65,.3); display: none; }
-        @media (hover: hover) and (pointer: fine) { #insp-btn { display: block; } }
-        #insp-btn.on { background: #C3F84A; color: #152641; }
-        #insp-box { position: fixed; z-index: 299; pointer-events: none; outline: 2px solid #136CFC; outline-offset: 1px; border-radius: 4px; display: none; background: rgba(19,108,252,.06); }
-        #insp-tip { position: fixed; z-index: 301; pointer-events: none; display: none; background: #152641; color: #fff; border-radius: 10px;
-            padding: 8px 10px; font: 500 12px/1.5 'Wanted Sans Variable', sans-serif; box-shadow: 0 6px 20px rgba(0,0,0,.25); white-space: nowrap; }
-        #insp-tip b { color: #C3F84A; font-weight: 700; }
-        #insp-tip .off { color: #fb923c; }
-        #insp-tip .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; border: 1px solid rgba(255,255,255,.4); }
-        body.inspecting, body.inspecting * { cursor: crosshair !important; }
-    </style>
-    <button id="insp-btn" title="디자인 검사 모드 (i)">Aa</button>
-    <div id="insp-box"></div>
-    <div id="insp-tip"></div>
-    <script>
-    (function () {
-        const btn = document.getElementById('insp-btn'), box = document.getElementById('insp-box'), tip = document.getElementById('insp-tip');
-        let on = false;
-        const STEP = { 26: 'Display', 20: 'Title', 16: '입력칸 (iOS 확대 방지)', 14: 'Body', 12: 'Caption · Micro' };
-        const PALETTE = { '#152641': 'Dark Blue', '#136CFC': 'Blue', '#C3F84A': 'Green', '#E8F4FC': 'Light Blue', '#FFFFFF': 'White' };
-        const WEIGHT = { 100: 'Thin', 200: 'ExtraLight', 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'Semibold', 700: 'Bold', 800: 'ExtraBold', 900: 'Black' };
-        const hex = c => { const m = c.match(/\d+(\.\d+)?/g); if (!m) return c; return '#' + m.slice(0, 3).map(v => (+v).toString(16).padStart(2, '0')).join('').toUpperCase() + (m[3] !== undefined && +m[3] < 1 ? ` (${Math.round(m[3] * 100)}%)` : ''); };
-        const hasText = el => [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
-        function target(el) { while (el && el !== document.body && !hasText(el)) el = el.parentElement; return el && el !== document.body ? el : null; }
-        function show(e) {
-            const el = target(e.target);
-            if (!el || el.closest('#insp-tip, #insp-btn')) { box.style.display = tip.style.display = 'none'; return; }
-            const cs = getComputedStyle(el), px = Math.round(parseFloat(cs.fontSize)), w = +cs.fontWeight;
-            const inThai = el.closest('#thai-big') && px === 40;
-            const step = inThai ? '예외 (태국어 문장)' : STEP[px];
-            const col = hex(cs.color), colName = PALETTE[col.slice(0, 7)] ? ` · ${PALETTE[col.slice(0, 7)]}` : '';
-            const lh = cs.lineHeight === 'normal' ? 'normal' : Math.round(parseFloat(cs.lineHeight)) + 'px';
-            const ls = cs.letterSpacing === 'normal' ? '0' : cs.letterSpacing;
-            tip.innerHTML = `<b>${step || '<span class="off">스케일 밖</span>'}</b> &nbsp;${px}px · ${WEIGHT[w] || w} ${w}<br>`
-                + `행간 ${lh} · 자간 ${ls}<br>`
-                + `<span class="sw" style="background:${cs.color}"></span>${col}${colName}<br>`
-                + `<span style="opacity:.6">${cs.fontFamily.split(',')[0].replace(/"/g, '')} · &lt;${el.tagName.toLowerCase()}&gt;</span>`;
-            const r = el.getBoundingClientRect();
-            Object.assign(box.style, { display: 'block', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
-            tip.style.display = 'block';
-            const tw = tip.offsetWidth, th = tip.offsetHeight;
-            let x = e.clientX + 14, y = e.clientY + 16;
-            if (x + tw > innerWidth - 8) x = e.clientX - tw - 14;
-            if (y + th > innerHeight - 8) y = e.clientY - th - 16;
-            Object.assign(tip.style, { left: x + 'px', top: y + 'px' });
-        }
-        const block = e => { if (!e.target.closest('#insp-btn')) { e.preventDefault(); e.stopPropagation(); } };
-        function toggle(v) {
-            on = v ?? !on;
-            btn.classList.toggle('on', on);
-            document.body.classList.toggle('inspecting', on);
-            const f = on ? 'addEventListener' : 'removeEventListener';
-            document[f]('mousemove', show, true);
-            document[f]('click', block, true);
-            if (!on) box.style.display = tip.style.display = 'none';
-        }
-        btn.addEventListener('click', () => toggle());
-        document.addEventListener('keydown', e => {
-            if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
-            if (e.key === 'i' || e.key === 'I') toggle();
-            if (e.key === 'Escape' && on) toggle(false);
-        });
-    })();
-    </script>
+
     <!-- 실시간 함께 쓰기: Firebase 연결부(같은 폴더의 firebase-sync.js). 파일로만 열면 없어서 이 기기에만 저장 -->
     <script src="firebase-sync.js"></script>
     <script>
