@@ -1198,9 +1198,9 @@
 
             if (!routeMap) {
                 routeMap = L.map('route-map', { zoomControl: false, attributionControl: false });
-                // CARTO Voyager: 차분한 색의 무료 지도 (키 불필요). 레티나 화면은 고해상도 타일({r})
-                L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-                    subdomains: 'abcd', maxZoom: 20
+                // CARTO Voyager: 차분한 색의 지도 (무료 키, 월 500만 요청까지). 레티나 화면은 고해상도 타일({r})
+                L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=cb1_5t07_1_baef120b668e214d935bba7f', {
+                    maxZoom: 20
                 }).addTo(routeMap);
                 // 지도 출처 표기 (CARTO·OpenStreetMap 이용 조건)
                 L.control.attribution({ prefix: false, position: 'bottomright' })
