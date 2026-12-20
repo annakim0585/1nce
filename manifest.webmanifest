@@ -1,0 +1,23 @@
+{
+  "name": "1nce",
+  "short_name": "1nce",
+  "description": "여행 계획 앱 — 일정·준비·예산 함께 쓰기",
+  "display": "standalone",
+  "scope": "./",
+  "background_color": "#F4F8FB",
+  "theme_color": "#D3E7FB",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
