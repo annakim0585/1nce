@@ -1163,17 +1163,18 @@
             }
         }
 
-        // ================= 1. 지도 동선 렌더링 (MapLibre + CARTO 벡터 지도, 지명은 한글 우선) =================
-        const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json?key=cb1_5t07_1_baef120b668e214d935bba7f';
+        // ================= 1. 지도 동선 렌더링 (MapLibre + MapTiler 벡터 지도, 지명은 한글 우선) =================
+        // MapTiler Streets: 지명 데이터에 한국어 이름(name:ko)이 있어 한글 표시 가능 (무료 키)
+        const MAP_STYLE = 'https://api.maptiler.com/maps/streets-v2/style.json?key=iwIeIpQ86i3H8sh6cUxG';
         let routeMap = null, routeReady = false, routePending = null, routeMarkers = [], routePopup = null;
 
-        // 지도 글자: 한국어 이름(name:ko)이 있으면 한글, 없으면 현지 이름
+        // 지도 글자: 한국어 이름이 있으면 한글, 없으면 영어, 둘 다 없으면 현지 이름
         function useKoreanLabels(map) {
             (map.getStyle().layers || []).forEach(l => {
                 if (l.type !== 'symbol') return;
                 const tf = map.getLayoutProperty(l.id, 'text-field');
                 if (!tf || !/name/.test(JSON.stringify(tf))) return; // 도로 번호 등은 그대로
-                map.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:ko'], ['get', 'name']]);
+                map.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:ko'], ['get', 'name_ko'], ['get', 'name:en'], ['get', 'name_en'], ['get', 'name']]); // 한글 → 영어 → 현지어 순
             });
         }
         function closePinPopup() { if (routePopup) { routePopup.remove(); routePopup = null; } }
@@ -1200,10 +1201,10 @@
                 routeReady = true;
                 if (routePending) { routeMap.getSource('route').setData(routePending); routePending = null; }
             });
-            // 지도 출처 표기 (CARTO·OpenStreetMap 이용 조건)
+            // 지도 출처 표기 (MapTiler·OpenStreetMap 이용 조건)
             const attr = document.createElement('div');
             attr.className = 'map-attr';
-            attr.innerHTML = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OSM</a> © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>';
+            attr.innerHTML = '© <a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener">MapTiler</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OSM</a>';
             routeMap.getContainer().appendChild(attr);
             return true;
         }
