@@ -239,7 +239,6 @@
         .sheet-overlay::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 200px; background: inherit; pointer-events: none; z-index: -1; }
         .sheet-overlay .sheet-panel { box-shadow: 0 200px 0 0 #FFFFFF, 0 25px 50px -12px rgba(0,0,0,.25) !important;
             padding-bottom: var(--nav-bottom) !important; } /* 버튼 아래 여백 = 홈 화면 하단 탭과 같은 40px */
-        .sheet-overlay { bottom: calc(-1 * var(--sheet-gap, 0px)) !important; }
         html.kb-open .sheet-overlay.active { bottom: var(--kb) !important; } /* 키패드 열림: 시트를 키패드 위에 */
         html.kb-open .sheet-overlay.active .sheet-panel { max-height: calc(var(--vvh) - 16px) !important; overflow-y: auto; padding-bottom: 16px !important; } /* 아이폰 홈 화면 앱에서 시트가 화면 끝까지 닿지 않을 때 그만큼 늘림 */
         /* 아이폰 홈 화면 앱: 시트가 열리면 화면 맨 아래(딤이 닿지 않는 띠)를 시트와 같은 흰색으로 */
@@ -3439,30 +3438,23 @@
             const els = [...document.querySelectorAll('.sheet-overlay'), ...['thai-modal', 'thai-big', 'sync-modal'].map(id => document.getElementById(id)).filter(Boolean)]; // 모든 시트·모달
             let lockedY = null;
             const isOpen = el => el.classList.contains('sheet-overlay') ? el.classList.contains('active') : !el.classList.contains('hidden');
-            function measureGap() { // 시트 바닥 ~ 실제 화면 바닥 사이 틈 (아이폰 홈 화면 앱에서만 생김)
-                const ov = els.find(el => el.classList.contains('sheet-overlay') && el.classList.contains('active')); if (!ov) return;
-                const screenH = navigator.standalone ? screen.height : window.innerHeight;
-                const prev = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sheet-gap')) || 0;
-                const gap = Math.round(screenH - (ov.getBoundingClientRect().bottom - prev));
-                document.documentElement.style.setProperty('--sheet-gap', (gap > 0 && gap < 150 ? gap : 0) + 'px');
-            }
             function sync() {
                 const open = els.some(isOpen), b = document.body;
-                requestAnimationFrame(measureGap);
                 document.documentElement.classList.toggle('sheet-open', els.some(el => el.classList.contains('sheet-overlay') && el.classList.contains('active')));
                 if (open && lockedY === null) {
                     lockedY = window.__scrollLockY = window.scrollY; // 잠긴 동안 상단 바·노치 가림은 이 위치 기준으로 유지
-                    Object.assign(b.style, { position: 'fixed', top: `-${lockedY}px`, left: '0', right: '0', width: '100%' });
+                    // body를 position:fixed로 고정하면 아이폰 홈 화면 앱에서 화면 높이가 줄어 시트 아래가 잘림 → 스크롤만 막음
+                    document.documentElement.style.overflow = 'hidden'; b.style.overflow = 'hidden';
                 } else if (!open && lockedY !== null) {
                     const y = lockedY; lockedY = null;
-                    Object.assign(b.style, { position: '', top: '', left: '', right: '', width: '' });
-                    window.scrollTo({ top: y, behavior: 'instant' });
+                    document.documentElement.style.overflow = ''; b.style.overflow = '';
+                    if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y, behavior: 'instant' });
                     window.__scrollLockY = null;
                     requestAnimationFrame(() => typeof updateDayBar === 'function' && updateDayBar()); // 시트를 닫은 뒤 상단 바 상태 다시 계산
                 }
             }
             // 아이폰: 시트 안에서 키패드를 열었다 닫으면 화면이 밀린 채 남아 아래에 앱 배경이 보임 → 잠긴 동안은 맨 위(0)로 되돌림
-            const resetShift = () => { if (lockedY !== null && (window.scrollY || document.documentElement.scrollTop)) window.scrollTo(0, 0); };
+            const resetShift = () => { if (lockedY !== null && Math.abs(window.scrollY - lockedY) > 1) window.scrollTo(0, lockedY); }; // 연 시점 위치로
             document.addEventListener('focusout', () => setTimeout(resetShift, 60));
             // 키패드가 열리면 시트를 키패드 바로 위로 올리고, 입력 중인 칸이 보이게 시트 안에서 스크롤
             function onViewport() {
